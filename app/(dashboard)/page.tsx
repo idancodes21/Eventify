@@ -46,7 +46,7 @@ const page = () => {
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-2 px-4 py-2 w-full sm:w-auto text-gray-700 cursor-pointer min-w-[150px]">
+              <div className="flex items-center justify-between gap-2 px-4 py-2 w-full sm:w-auto text-gray-700 cursor-pointer min-w-[150]">
                 <div className="flex items-center gap-2">
                   <MapPin className="h-5 w-5 text-gray-500 shrink-0" />
                   <span className="text-sm font-medium text-gray-800">
@@ -116,13 +116,16 @@ const page = () => {
           </div>
         </div>
 
-        <div className="w-full bg-yellow-400 h-[200] flex flex-col justify-center items-center"> 
-          <h2 className="mb-2">Events specially Currated for you</h2>
-          <p className="mb-2">Get event suggestions tailored to your interests! Don't let your favorite events slip away.</p>
-          <Button className="text-yellow-400">Get Started
-            <ArrowRight />
-          </Button>
-        </div>
+       <div className="w-full bg-yellow-400 min-h-[200] flex flex-col justify-center items-center text-center px-6 py-8 gap-2">
+  <h2 className="text-xl sm:text-2xl font-semibold">Events Specially Curated for You</h2>
+  <p className="text-sm sm:text-base max-w-md sm:max-w-lg">
+    Get event suggestions tailored to your interests! Don't let your favorite events slip away.
+  </p>
+  <Button className="bg-gray-800 text-yellow-400 hover:bg-gray-700 mt-2">
+    Get Started
+    <ArrowRight />
+  </Button>
+</div>
 
           {/* Trending around the world */}
         <div className="max-w-6xl mx-auto px-4 py-8">
@@ -143,27 +146,36 @@ const page = () => {
         </div>
       </section>
 
-       <div className="flex bg-gray-800 h-[150] justify-center items-center gap-10 w-full">
-          <div className="flex flex-col">
-            <p className="text-yellow-400 text-2xl">Create an event with Eventify</p>
-            <p className="text-yellow-400">Got a show, event, activity or a great experience? Partner with us & get listed on Eventify</p>
-          </div>
-          <Button className="bg-yellow-400 text-gray-800 hover:bg-yellow-500">
-            <Calendar />
-            Create Event
-          </Button>
-        </div>
+       {/* Create Event CTA banner */}
+<div className="flex flex-col sm:flex-row bg-gray-800 min-h-[150] justify-center items-center gap-6 sm:gap-10 w-full px-6 py-8 text-center sm:text-left">
+  <div className="flex flex-col gap-1 max-w-md sm:max-w-lg">
+    <p className="text-yellow-400 text-xl sm:text-2xl font-semibold">
+      Create an event with Eventify
+    </p>
+    <p className="text-yellow-400 text-sm sm:text-base">
+      Got a show, event, activity or a great experience? Partner with us & get listed on Eventify
+    </p>
+  </div>
+  <Button className="bg-yellow-400 text-gray-800 hover:bg-yellow-500 shrink-0">
+    <Calendar />
+    Create Event
+  </Button>
+</div>
 
-        <div className="flex bg-yellow-400 h-[150] justify-center items-center gap-10 w-full mt-10">
-          <div className="max-w-[50%]">
-            <p className="text-2xl">Create an event with Eventify</p>
-            <p>Got a show, event, activity or a great experience? Partner with us & get listed on Eventify</p>
-          </div>
-          <form action="" className="flex">
-            <Input className="rounded-none border-gray-900 rounded-l-sm" />
-            <Button className="rounded-none border-gray-900 rounded-r-sm">Subscribe</Button>
-          </form>
-        </div>
+<div className="flex flex-col sm:flex-row bg-yellow-400 min-h-[150] justify-center items-center gap-6 sm:gap-10 w-full mt-10 px-6 py-8 text-center sm:text-left">
+  <div className="max-w-md sm:max-w-lg">
+    <p className="text-xl sm:text-2xl font-semibold">Stay in the loop</p>
+    <p className="text-sm sm:text-base">
+      Get the latest events, offers, and updates from Eventify sent straight to your inbox
+    </p>
+  </div>
+  <form action="" className="flex w-full sm:w-auto max-w-sm">
+    <Input className="rounded-none border-gray-900 rounded-l-sm flex-1" />
+    <Button className="rounded-none border-gray-900 rounded-r-sm shrink-0">
+      Subscribe
+    </Button>
+  </form>
+</div>
     </main>
   );
 };
