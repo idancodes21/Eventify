@@ -19,10 +19,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
 
       async authorize(credentials) {
-        if (
-          !credentials?.email ||
-          !credentials?.password
-        ) {
+        if (!credentials?.email || !credentials?.password) {
           return null;
         }
 
@@ -41,7 +38,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const passwordMatches = await bcrypt.compare(
           password,
-          user.password
+          user.password,
         );
 
         if (!passwordMatches) {
@@ -59,6 +56,24 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
   session: {
     strategy: "jwt",
+  },
+
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+      }
+
+      return token;
+    },
+
+    async session({ session, token }) {
+      if (session.user && token.id) {
+        session.user.id = token.id as string;
+      }
+
+      return session;
+    },
   },
 
   pages: {

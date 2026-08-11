@@ -23,6 +23,9 @@ import {
   type EventEditFormValues,
 } from "@/lib/eventEditSchema";
 import LocationSearch from "./LocationSearch";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { createEventDraft } from "@/lib/events/actions"; 
 
 interface EventEditFormProps {
   categories: {
@@ -67,10 +70,18 @@ export default function EventEditForm({
   });
 
   const eventType = watch("eventType");
+  const router = useRouter();
 
-  function handleFormSubmit(values: EventEditFormValues) {
-    console.log("Event details:", values);
+async function handleFormSubmit(values: EventEditFormValues) {
+  const result = await createEventDraft(values);
+
+  if (!result.success) {
+    toast.error(result.error);
+    return;
   }
+
+  router.push(`/create-event/${result.eventId}/banner`);
+}
 
   return (
     <div className="min-h-screen bg-white px-4 py-6 sm:px-6 sm:py-8">
