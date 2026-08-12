@@ -1,8 +1,8 @@
 "use server";
 
-import { put } from "@vercel/blob";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import cloudinary from "@/lib/cloudinary";
 
 export async function uploadEventBanner(
   eventId: string,
@@ -60,38 +60,63 @@ export async function uploadEventBanner(
       };
     }
 
-    const extension = file.name.split(".").pop() || "jpg";
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
 
-    const filename = `events/${eventId}/banner-${Date.now()}.${extension}`;
+    const result = await new Promise<{
+      secure_url: string;
+      public_id: string;
+    }>((resolve, reject) => {
+      cloudinary.uploader
+        .upload_stream(
+          {
+            folder: "eventify/events",
+            public_id: `${eventId}-banner`,
+            resource_type: "image",
+            overwrite: true,
+          },
+          (error, result) => {
+            if (error) {
+              reject(error);
+              return;
+            }
 
-    const blob = await put(filename, file, {
-  access: "public",
-  oidcToken: process.env.VERCEL_OIDC_TOKEN,
-  storeId: process.env.BLOB_STORE_ID,
-});
+            if (!result) {
+              reject(new Error("Cloudinary upload failed."));
+              return;
+            }
+
+            resolve({
+              secure_url: result.secure_url,
+              public_id: result.public_id,
+            });
+          },
+        )
+        .end(buffer);
+    });
 
     await prisma.event.update({
       where: {
         id: eventId,
       },
       data: {
-        bannerUrl: blob.url,
+        bannerUrl: result.secure_url,
       },
     });
 
     return {
       success: true,
-      url: blob.url,
+      url: result.secure_url,
     };
   } catch (error) {
-    console.error("Banner upload error:", error);
+    console.error("Cloudinary banner upload error:", error);
 
     return {
       success: false,
       error:
         error instanceof Error
           ? error.message
-          : String(error),
+          : "Failed to upload banner.",
     };
   }
 }
