@@ -1,11 +1,11 @@
 "use server";
-
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import {
   eventEditSchema,
   type EventEditFormValues,
 } from "@/lib/eventEditSchema";
+
 
 export async function createEventDraft(values: EventEditFormValues) {
   try {
@@ -95,5 +95,8 @@ export async function createEventDraft(values: EventEditFormValues) {
           ? error.message
           : "Failed to create your event. Please try again.",
     };
-  }
+  }  
 }
+
+
+// Ticketing action

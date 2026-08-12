@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 
 import { Stepper } from "@/components/EventStepper";
 import { Button } from "@/components/ui/button";
-import { uploadEventBanner } from "@/lib/events/banner-actions";
+
+import { uploadEventBanner } from "@/lib/events/banner-actions"; 
 
 interface BannerFormProps {
   eventId: string;
@@ -27,89 +28,136 @@ export default function BannerForm({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [fileName, setFileName] = useState("No file chosen");
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+  function handleFileChange(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
     const selectedFile = event.target.files?.[0];
+
+    setError("");
 
     if (!selectedFile) {
       setFile(null);
-      setFileName("No file chosen");
+      return;
+    }
+
+    // Basic client-side validation
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/gif",
+    ];
+
+    if (!allowedTypes.includes(selectedFile.type)) {
+      setFile(null);
+      setError("Please select a JPG, PNG, or GIF image.");
       return;
     }
 
     setFile(selectedFile);
-    setFileName(selectedFile.name);
   }
 
   function handleBack() {
     router.push(`/create-event/${eventId}`);
   }
 
-async function handleSubmit() {
-  if (!file) {
-    return;
-  }
-
-  try {
-    setIsUploading(true);
-
-    const formData = new FormData();
-    formData.append("banner", file);
-
-    const result = await uploadEventBanner(eventId, formData);
-
-    if (!result.success) {
-      console.error("Banner upload failed:", result.error);
+  async function handleSubmit() {
+    if (!file) {
+      setError("Please select an image first.");
       return;
     }
 
-    console.log("Uploaded banner:", result.url);
+    try {
+      setIsUploading(true);
+      setError("");
 
-    router.push(`/create-event/${eventId}/ticketing`);
-  } catch (error) {
-    console.error("Banner upload failed:", error);
-  } finally {
-    setIsUploading(false);
+      const formData = new FormData();
+
+      formData.append("banner", file);
+
+      const result = await uploadEventBanner(
+        eventId,
+        formData,
+      );
+
+      if (!result.success) {
+        setError(
+          result.error ||
+            "Failed to upload banner. Please try again.",
+        );
+
+        return;
+      }
+
+      console.log("Uploaded banner:", result.url);
+
+      router.push(
+        `/create-event/${eventId}/ticketing`,
+      );
+    } catch (error) {
+      console.error("Banner upload failed:", error);
+
+      setError(
+        "Failed to upload banner. Please try again.",
+      );
+    } finally {
+      setIsUploading(false);
+    }
   }
-}
 
   const formattedDate = session
-    ? new Date(session.startDate).toLocaleDateString("en-US", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
+    ? new Date(session.startDate).toLocaleDateString(
+        "en-US",
+        {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        },
+      )
     : "";
 
   return (
     <div className="min-h-screen bg-white px-4 py-6 sm:px-6">
       <div className="mx-auto max-w-6xl">
+
         {/* Event Header */}
         <div className="mb-5 flex items-start gap-4">
           <button
             type="button"
             onClick={handleBack}
-            className="mt-1 text-slate-700 hover:text-slate-950"
+            disabled={isUploading}
+            className="mt-1 text-slate-700 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
 
           <div>
-            <h1 className="text-xl font-bold text-slate-900">{title}</h1>
+            <h1 className="text-xl font-bold text-slate-900">
+              {title}
+            </h1>
 
-            <p className="text-sm text-slate-800">{location}</p>
+            <p className="text-sm text-slate-800">
+              {location}
+            </p>
 
-            <p className="text-sm text-slate-800">{formattedDate}</p>
+            <p className="text-sm text-slate-800">
+              {formattedDate}
+            </p>
           </div>
         </div>
 
         {/* Stepper */}
         <div className="mb-14 overflow-x-auto">
           <Stepper
-            steps={["Edit", "Banner", "Ticketing", "Review"]}
+            steps={[
+              "Edit",
+              "Banner",
+              "Ticketing",
+              "Review",
+            ]}
             currentStep={1}
           />
         </div>
@@ -121,13 +169,14 @@ async function handleSubmit() {
               Upload Image
             </h2>
 
-            {/* Native file input */}
+            {/* File Input */}
             <div>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".jpg,.jpeg,.gif,.png"
                 onChange={handleFileChange}
+                disabled={isUploading}
                 className="block w-full max-w-[275px] cursor-pointer text-xs text-slate-600
                   file:mr-2
                   file:rounded-sm
@@ -139,23 +188,38 @@ async function handleSubmit() {
                   file:text-xs
                   file:font-normal
                   file:text-slate-700
-                  hover:file:bg-slate-200"
+                  hover:file:bg-slate-200
+                  disabled:cursor-not-allowed
+                  disabled:opacity-50"
               />
-
-              {/*
-                This is only here if we later decide to
-                completely customize the native input.
-              */}
             </div>
 
+            {/* Selected File */}
+            {file && (
+              <p className="mt-2 text-[11px] text-slate-600">
+                Selected:{" "}
+                <span className="font-medium">
+                  {file.name}
+                </span>
+              </p>
+            )}
+
+            {/* Requirements */}
             <p className="mt-2 text-[11px] text-slate-500">
-              Feature Image must be at least 1170 pixels wide by 504 pixels
-              high.
+              Feature Image must be at least 1170 pixels
+              wide by 504 pixels high.
             </p>
 
             <p className="text-[11px] text-slate-500">
               Valid file formats: JPG, GIF, PNG.
             </p>
+
+            {/* Error */}
+            {error && (
+              <p className="mt-2 text-xs text-red-500">
+                {error}
+              </p>
+            )}
           </div>
         </div>
 
@@ -164,7 +228,8 @@ async function handleSubmit() {
           <button
             type="button"
             onClick={handleBack}
-            className="text-xs font-medium text-slate-900 hover:underline"
+            disabled={isUploading}
+            className="text-xs font-medium text-slate-900 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           >
             Go back to Edit Event
           </button>
@@ -175,7 +240,9 @@ async function handleSubmit() {
             disabled={!file || isUploading}
             className="rounded-sm bg-slate-900 px-7 text-xs hover:bg-slate-800"
           >
-            {isUploading ? "Uploading..." : "Save & Continue"}
+            {isUploading
+              ? "Uploading..."
+              : "Save & Continue"}
           </Button>
         </div>
       </div>
