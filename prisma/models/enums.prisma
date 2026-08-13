@@ -27,3 +27,15 @@ enum PaymentProvider {
   PAYSTACK
   STRIPE
 }
+
+enum PaymentAccountStatus {
+  PENDING
+  CONNECTED
+  DISCONNECTED
+  REQUIRES_ACTION
+}
+
+enum EventType {
+  FREE
+  TICKETED
+}

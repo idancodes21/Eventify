@@ -72,6 +72,8 @@ model Event {
 
   tickets Ticket[]
 
+  type EventType @default(FREE)
+
   tags EventTag[]
 
   savedBy SavedEvent[]
@@ -80,6 +82,7 @@ model Event {
   @@index([organizerId])
   @@index([venueId])
   @@index([status])
+  @@index([type])
   @@map("events")
 }
 
