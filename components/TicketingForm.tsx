@@ -79,7 +79,7 @@ export default function TicketingForm({
       return;
     }
 
-    router.push(`/create-event/${eventId}/review`);
+    router.push(`/create-event/${eventId}/payment`);
   }
 
   return (
@@ -107,7 +107,7 @@ export default function TicketingForm({
         {/* Stepper */}
         <div className="mb-14 overflow-x-auto">
           <Stepper
-            steps={["Edit", "Banner", "Ticketing", "Review"]}
+            steps={["Edit", "Banner", "Ticketing", "Payment", "Review"]}
             currentStep={2}
           />
         </div>

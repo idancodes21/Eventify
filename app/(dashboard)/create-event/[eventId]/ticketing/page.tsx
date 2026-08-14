@@ -9,9 +9,7 @@ interface TicketingPageProps {
   }>;
 }
 
-export default async function TicketingPage({
-  params,
-}: TicketingPageProps) {
+export default async function TicketingPage({ params }: TicketingPageProps) {
   const { eventId } = await params;
 
   const event = await prisma.event.findUnique({

@@ -52,6 +52,15 @@ export async function saveEventTickets(
     }
 
     await prisma.$transaction(async (tx) => {
+      await tx.event.update({
+        where: {
+          id: eventId,
+        },
+        data: {
+          type: data.eventType === "free" ? "FREE" : "TICKETED",
+        },
+      });
+
       await tx.ticket.deleteMany({
         where: {
           eventId,
@@ -82,10 +91,7 @@ export async function saveEventTickets(
 
     return {
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Failed to save tickets.",
+      error: error instanceof Error ? error.message : "Failed to save tickets.",
     };
   }
 }
