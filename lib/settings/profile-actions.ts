@@ -15,6 +15,7 @@ interface UpdateProfileValues {
   twitter: string;
   instagram: string;
   linkedin: string;
+  avatarUrl?: string | null;
 }
 
 export async function updateProfile(values: UpdateProfileValues) {
@@ -76,6 +77,7 @@ export async function updateProfile(values: UpdateProfileValues) {
         twitter: values.twitter.trim() || null,
         instagram: values.instagram.trim() || null,
         linkedin: values.linkedin.trim() || null,
+        avatarUrl: values.avatarUrl || null,
       },
     });
 

@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { uploadProfileAvatar } from "@/lib/settings/avater-actions";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Camera } from "lucide-react";
 
 import { updateProfile } from "@/lib/settings/profile-actions";
 import { toast } from "sonner";
@@ -48,6 +50,12 @@ export default function ProfileForm({ user }: ProfileFormProps) {
   const [serverError, setServerError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+
   const {
     register,
     handleSubmit,
@@ -75,11 +83,11 @@ export default function ProfileForm({ user }: ProfileFormProps) {
     const result = await updateProfile(values);
 
     if (!result.success) {
-      toast.error("Failed to update profile.")
+      toast.error("Failed to update profile.");
       return;
     }
 
-    toast.success("Profile Updated Successfully!")
+    toast.success("Profile Updated Successfully!");
 
     router.refresh();
   }
@@ -98,18 +106,80 @@ export default function ProfileForm({ user }: ProfileFormProps) {
           Profile Photo
         </h3>
 
-        <div className="mt-4">
-          <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-slate-200">
-            {user.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt="Profile"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="text-3xl font-semibold text-slate-500">
-                {user.firstName.charAt(0)}
-              </span>
+        <div className="mt-4 flex items-center gap-5">
+          {/* Profile picture */}
+          <div className="relative h-24 w-24 shrink-0">
+            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-slate-200">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt="Profile"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="text-3xl font-semibold text-slate-500">
+                  {user.firstName.charAt(0)}
+                </span>
+              )}
+            </div>
+
+            {/* Camera button */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploadingAvatar}
+              className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-900 text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+              aria-label="Change profile picture"
+            >
+              <Camera className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Upload information */}
+          <div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+
+                if (!file) return;
+
+                setAvatarError("");
+                setIsUploadingAvatar(true);
+
+                const formData = new FormData();
+                formData.append("avatar", file);
+
+                const result = await uploadProfileAvatar(formData);
+
+                if (!result.success) {
+                  setAvatarError(
+                    result.error ?? "Failed to upload profile picture.",
+                  );
+                  setIsUploadingAvatar(false);
+                  return;
+                }
+
+                setAvatarUrl(result.url ?? null);
+                setIsUploadingAvatar(false);
+
+                router.refresh();
+              }}
+            />
+
+            <p className="text-xs text-slate-500">
+              JPG, PNG or WebP. Maximum size 5MB.
+            </p>
+
+            {isUploadingAvatar && (
+              <p className="mt-2 text-xs text-slate-500">Uploading...</p>
+            )}
+
+            {avatarError && (
+              <p className="mt-2 text-xs text-red-600">{avatarError}</p>
             )}
           </div>
         </div>
