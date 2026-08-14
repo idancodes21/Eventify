@@ -11,10 +11,18 @@ model User {
   avatarUrl String?
   bio       String?
   headline  String?
-  location  String?
-  phone     String?
 
-  website   String?
+  website String?
+  company String?
+
+  phone   String?
+  address String?
+  city    String?
+  country String?
+  pincode String?
+
+  location String?
+
   twitter   String?
   instagram String?
   linkedin  String?
@@ -24,10 +32,6 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // ======================
-  // Relations
-  // ======================
-
   accounts Account[]
 
   organizedEvents Event[]
@@ -36,7 +40,8 @@ model User {
 
   savedEvents SavedEvent[]
 
-  interests       UserInterest[]
+  interests UserInterest[]
+
   paymentAccounts PaymentAccount[]
 
   followers UserFollow[] @relation("UserFollowers")
