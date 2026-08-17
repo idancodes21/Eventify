@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import PaymentSetupForm from "@/components/PaymentSetupForm";
 
@@ -14,9 +15,16 @@ export default async function PaymentPage({
 }: PaymentPageProps) {
   const { eventId } = await params;
 
+  const session = await auth();
+
+  if (!session?.user?.id) {
+    redirect("/login");
+  }
+
   const event = await prisma.event.findUnique({
     where: {
       id: eventId,
+      organizerId: session.user.id,
     },
     include: {
       venue: true,
@@ -33,15 +41,24 @@ export default async function PaymentPage({
     notFound();
   }
 
-  const session = event.sessions[0];
+  const sessionData = event.sessions[0];
 
-  const formattedDate = session
-    ? new Date(session.startDate).toLocaleDateString("en-US", {
+  const formattedDate = sessionData
+    ? new Date(sessionData.startDate).toLocaleDateString("en-US", {
         day: "numeric",
         month: "long",
         year: "numeric",
       })
     : "";
+
+  const paystackAccount = await prisma.paymentAccount.findUnique({
+    where: {
+      userId_provider: {
+        userId: session.user.id,
+        provider: "PAYSTACK",
+      },
+    },
+  });
 
   return (
     <PaymentSetupForm
@@ -50,6 +67,7 @@ export default async function PaymentPage({
       location={event.venue.address}
       date={formattedDate}
       eventType={event.type}
+      paystackConnected={paystackAccount?.status === "CONNECTED"}
     />
   );
 }

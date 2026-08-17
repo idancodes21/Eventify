@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, CreditCard } from "lucide-react";
+import { ArrowLeft, Check, CreditCard, AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Stepper } from "@/components/EventStepper";
@@ -12,9 +12,8 @@ interface PaymentSetupFormProps {
   location: string;
   date: string;
   eventType: "FREE" | "TICKETED";
+  paystackConnected: boolean;
 }
-
-type PaymentProvider = "PAYSTACK" | "STRIPE";
 
 export default function PaymentSetupForm({
   eventId,
@@ -22,6 +21,7 @@ export default function PaymentSetupForm({
   location,
   date,
   eventType,
+  paystackConnected,
 }: PaymentSetupFormProps) {
   const router = useRouter();
 
@@ -30,6 +30,11 @@ export default function PaymentSetupForm({
   }
 
   function handleContinue() {
+    if (eventType === "TICKETED" && !paystackConnected) {
+      router.push("/settings/payments/paystack");
+      return;
+    }
+
     router.push(`/create-event/${eventId}/review`);
   }
 
@@ -51,13 +56,9 @@ export default function PaymentSetupForm({
               {title}
             </h1>
 
-            <p className="text-sm text-slate-800">
-              {location}
-            </p>
+            <p className="text-sm text-slate-800">{location}</p>
 
-            <p className="text-sm text-slate-800">
-              {date}
-            </p>
+            <p className="text-sm text-slate-800">{date}</p>
           </div>
         </div>
 
@@ -78,7 +79,9 @@ export default function PaymentSetupForm({
           {eventType === "FREE" ? (
             <FreeEventMessage />
           ) : (
-            <PaidEventPaymentSetup />
+            <PaidEventPaymentSetup
+              paystackConnected={paystackConnected}
+            />
           )}
         </div>
 
@@ -97,7 +100,9 @@ export default function PaymentSetupForm({
             onClick={handleContinue}
             className="rounded-sm bg-slate-900 px-7 text-xs hover:bg-slate-800"
           >
-            Save & Continue
+            {eventType === "TICKETED" && !paystackConnected
+              ? "Set Up Paystack"
+              : "Save & Continue"}
           </Button>
         </div>
       </div>
@@ -128,25 +133,40 @@ function FreeEventMessage() {
   );
 }
 
-function PaidEventPaymentSetup() {
+function PaidEventPaymentSetup({
+  paystackConnected,
+}: {
+  paystackConnected: boolean;
+}) {
   return (
     <div>
       <p className="mb-6 text-xs leading-5 text-slate-500">
-        Your event has paid tickets. Choose a payment provider
-        where you want to receive your ticket payments.
+        Your event has paid tickets. Select the payment provider
+        you want to use to receive ticket payments.
       </p>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <PaymentProviderCard
-          name="Paystack"
-          description="Receive ticket payments through Paystack."
-        />
+      <PaymentProviderCard
+        name="Paystack"
+        description="Receive ticket payments directly through your connected Paystack account."
+        connected={paystackConnected}
+      />
 
-        <PaymentProviderCard
-          name="Stripe"
-          description="Receive ticket payments through Stripe."
-        />
-      </div>
+      {!paystackConnected && (
+        <div className="mt-4 flex items-start gap-3 rounded-sm border border-amber-200 bg-amber-50 p-4">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+
+          <div>
+            <p className="text-xs font-medium text-amber-800">
+              Paystack setup required
+            </p>
+
+            <p className="mt-1 text-xs leading-5 text-amber-700">
+              You need to connect a Paystack account before you can
+              publish a ticketed event.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -154,25 +174,40 @@ function PaidEventPaymentSetup() {
 interface PaymentProviderCardProps {
   name: string;
   description: string;
+  connected: boolean;
 }
 
 function PaymentProviderCard({
   name,
   description,
+  connected,
 }: PaymentProviderCardProps) {
   return (
-    <button
-      type="button"
-      className="group rounded-sm border border-slate-200 p-5 text-left transition hover:border-slate-900"
+    <div
+      className={`rounded-sm border p-5 ${
+        connected
+          ? "border-slate-900 bg-slate-50"
+          : "border-slate-200"
+      }`}
     >
       <div className="flex items-start justify-between">
         <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-slate-100">
           <CreditCard className="h-5 w-5 text-slate-700" />
         </div>
 
-        <div className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 group-hover:border-slate-900">
-          <Check className="hidden h-3 w-3 group-hover:block" />
-        </div>
+        {connected ? (
+          <div className="flex items-center gap-1.5 text-green-600">
+            <Check className="h-4 w-4" />
+
+            <span className="text-xs font-medium">
+              Connected
+            </span>
+          </div>
+        ) : (
+          <span className="text-xs font-medium text-slate-400">
+            Not connected
+          </span>
+        )}
       </div>
 
       <h3 className="mt-4 text-sm font-medium text-slate-900">
@@ -182,6 +217,6 @@ function PaymentProviderCard({
       <p className="mt-1 text-xs leading-5 text-slate-500">
         {description}
       </p>
-    </button>
+    </div>
   );
 }

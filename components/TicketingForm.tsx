@@ -72,15 +72,20 @@ export default function TicketingForm({
   }
 
   async function handleFormSubmit(values: TicketingFormValues) {
-    const result = await saveEventTickets(eventId, values);
+  const result = await saveEventTickets(eventId, values);
 
-    if (!result.success) {
-      console.error("Failed to save tickets:", result.error);
-      return;
-    }
-
-    router.push(`/create-event/${eventId}/payment`);
+  if (!result.success) {
+    console.error("Failed to save tickets:", result.error);
+    return;
   }
+
+  if (values.eventType === "free") {
+    router.push(`/create-event/${eventId}/review`);
+    return;
+  }
+
+  router.push(`/create-event/${eventId}/payment`);
+}
 
   return (
     <div className="min-h-screen bg-white px-4 py-6 sm:px-6">
