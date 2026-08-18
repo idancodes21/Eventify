@@ -31,7 +31,12 @@ export default function PaymentSetupForm({
 
   function handleContinue() {
     if (eventType === "TICKETED" && !paystackConnected) {
-      router.push("/settings/payments/paystack");
+      const returnTo = `/create-event/${eventId}/payment`;
+
+      router.push(
+        `/settings/payments/paystack?returnTo=${encodeURIComponent(returnTo)}`
+      );
+
       return;
     }
 
