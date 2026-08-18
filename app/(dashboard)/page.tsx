@@ -1,14 +1,22 @@
-"use client";
+import { getLatestEvents } from "@/lib/events/latest-events";
 import { EventCard } from "@/components/EventCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { categories } from "@/constants/categories";
 import { mockEvents } from "@/constants/events";
-import { ArrowRight, Calendar, ChevronDown, MapPin, Search } from "lucide-react";
+import {
+  ArrowRight,
+  Calendar,
+  ChevronDown,
+  MapPin,
+  Search,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
-const page = () => {
+const page = async () => {
+  const latestEvents = await getLatestEvents();
+
   function handleSave(eventId: string) {
     console.log("Saved event:", eventId);
     // later: call an API route that writes a SavedEvent row
@@ -82,13 +90,35 @@ const page = () => {
           ))}
         </div>
 
+        {/* Lattest Events */}
+        <div className="max-w-6xl mx-auto px-4 py-8">
+          <h1 className="text-2xl font-bold mb-6">Latest Events</h1>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {latestEvents.length > 0 ? (
+              latestEvents.map((event) => (
+                <EventCard key={event.id} event={event} />
+              ))
+            ) : (
+              <p className="col-span-full py-10 text-center text-sm text-slate-500">
+                No events have been published yet.
+              </p>
+            )}
+          </div>
+          <div className="flex justify-center w-ful mt-10">
+            <Button variant="outline" className="w-sm">
+              See More
+            </Button>
+          </div>
+        </div>
+
         {/* Popular Events */}
         <div className="max-w-6xl mx-auto px-4 py-8">
           <h1 className="text-2xl font-bold mb-6">Popular Events</h1>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {mockEvents.map((event) => (
-              <EventCard key={event.id} event={event} onSave={handleSave} />
+              <EventCard key={event.id} event={event} />
             ))}
           </div>
           <div className="flex justify-center w-ful mt-10">
@@ -106,7 +136,7 @@ const page = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {mockEvents.map((event) => (
-              <EventCard key={event.id} event={event} onSave={handleSave} />
+              <EventCard key={event.id} event={event} />
             ))}
           </div>
           <div className="flex justify-center w-ful mt-10">
@@ -116,18 +146,21 @@ const page = () => {
           </div>
         </div>
 
-       <div className="w-full bg-yellow-400 min-h-[200] flex flex-col justify-center items-center text-center px-6 py-8 gap-2">
-  <h2 className="text-xl sm:text-2xl font-semibold">Events Specially Curated for You</h2>
-  <p className="text-sm sm:text-base max-w-md sm:max-w-lg">
-    Get event suggestions tailored to your interests! Don't let your favorite events slip away.
-  </p>
-  <Button className="bg-gray-800 text-yellow-400 hover:bg-gray-700 mt-2">
-    Get Started
-    <ArrowRight />
-  </Button>
-</div>
+        <div className="w-full bg-yellow-400 min-h-[200] flex flex-col justify-center items-center text-center px-6 py-8 gap-2">
+          <h2 className="text-xl sm:text-2xl font-semibold">
+            Events Specially Curated for You
+          </h2>
+          <p className="text-sm sm:text-base max-w-md sm:max-w-lg">
+            Get event suggestions tailored to your interests! Don't let your
+            favorite events slip away.
+          </p>
+          <Button className="bg-gray-800 text-yellow-400 hover:bg-gray-700 mt-2">
+            Get Started
+            <ArrowRight />
+          </Button>
+        </div>
 
-          {/* Trending around the world */}
+        {/* Trending around the world */}
         <div className="max-w-6xl mx-auto px-4 py-8">
           <h1 className="text-2xl font-bold mb-6">
             Trending Events around The World
@@ -135,7 +168,7 @@ const page = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {mockEvents.map((event) => (
-              <EventCard key={event.id} event={event} onSave={handleSave} />
+              <EventCard key={event.id} event={event} />
             ))}
           </div>
           <div className="flex justify-center w-ful mt-10">
@@ -146,36 +179,38 @@ const page = () => {
         </div>
       </section>
 
-       {/* Create Event CTA banner */}
-<div className="flex flex-col sm:flex-row bg-gray-800 min-h-[150] justify-center items-center gap-6 sm:gap-10 w-full px-6 py-8 text-center sm:text-left">
-  <div className="flex flex-col gap-1 max-w-md sm:max-w-lg">
-    <p className="text-yellow-400 text-xl sm:text-2xl font-semibold">
-      Create an event with Eventify
-    </p>
-    <p className="text-yellow-400 text-sm sm:text-base">
-      Got a show, event, activity or a great experience? Partner with us & get listed on Eventify
-    </p>
-  </div>
-  <Button className="bg-yellow-400 text-gray-800 hover:bg-yellow-500 shrink-0">
-    <Calendar />
-    Create Event
-  </Button>
-</div>
+      {/* Create Event CTA banner */}
+      <div className="flex flex-col sm:flex-row bg-gray-800 min-h-[150] justify-center items-center gap-6 sm:gap-10 w-full px-6 py-8 text-center sm:text-left">
+        <div className="flex flex-col gap-1 max-w-md sm:max-w-lg">
+          <p className="text-yellow-400 text-xl sm:text-2xl font-semibold">
+            Create an event with Eventify
+          </p>
+          <p className="text-yellow-400 text-sm sm:text-base">
+            Got a show, event, activity or a great experience? Partner with us &
+            get listed on Eventify
+          </p>
+        </div>
+        <Button className="bg-yellow-400 text-gray-800 hover:bg-yellow-500 shrink-0">
+          <Calendar />
+          Create Event
+        </Button>
+      </div>
 
-<div className="flex flex-col sm:flex-row bg-yellow-400 min-h-[150] justify-center items-center gap-6 sm:gap-10 w-full mt-10 px-6 py-8 text-center sm:text-left">
-  <div className="max-w-md sm:max-w-lg">
-    <p className="text-xl sm:text-2xl font-semibold">Stay in the loop</p>
-    <p className="text-sm sm:text-base">
-      Get the latest events, offers, and updates from Eventify sent straight to your inbox
-    </p>
-  </div>
-  <form action="" className="flex w-full sm:w-auto max-w-sm">
-    <Input className="rounded-none border-gray-900 rounded-l-sm flex-1" />
-    <Button className="rounded-none border-gray-900 rounded-r-sm shrink-0">
-      Subscribe
-    </Button>
-  </form>
-</div>
+      <div className="flex flex-col sm:flex-row bg-yellow-400 min-h-[150] justify-center items-center gap-6 sm:gap-10 w-full mt-10 px-6 py-8 text-center sm:text-left">
+        <div className="max-w-md sm:max-w-lg">
+          <p className="text-xl sm:text-2xl font-semibold">Stay in the loop</p>
+          <p className="text-sm sm:text-base">
+            Get the latest events, offers, and updates from Eventify sent
+            straight to your inbox
+          </p>
+        </div>
+        <form action="" className="flex w-full sm:w-auto max-w-sm">
+          <Input className="rounded-none border-gray-900 rounded-l-sm flex-1" />
+          <Button className="rounded-none border-gray-900 rounded-r-sm shrink-0">
+            Subscribe
+          </Button>
+        </form>
+      </div>
     </main>
   );
 };
