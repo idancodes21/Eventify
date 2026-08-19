@@ -67,7 +67,11 @@ export function EventCard({
           {/* Save button */}
           {onSave && (
             <button
-              onClick={() => onSave(id)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onSave(id);
+              }}
               className="absolute top-2 right-2 h-8 w-8 rounded-full bg-white/90 flex items-center justify-center"
               aria-label="Save event"
             >

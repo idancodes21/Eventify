@@ -1,2 +1,2 @@
 <!-- animate login and sign up page -->
-<!-- Add a manage events page -->
+<!-- Include a follow botton to the event page -->
