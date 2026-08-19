@@ -22,6 +22,7 @@ type TicketingFormValues = {
   tickets: {
     name: string;
     price: string;
+    quantity: string;
   }[];
 };
 
@@ -55,6 +56,7 @@ export default function TicketingForm({
         {
           name: "",
           price: "",
+          quantity: "",
         },
       ],
     },
@@ -72,20 +74,20 @@ export default function TicketingForm({
   }
 
   async function handleFormSubmit(values: TicketingFormValues) {
-  const result = await saveEventTickets(eventId, values);
+    const result = await saveEventTickets(eventId, values);
 
-  if (!result.success) {
-    console.error("Failed to save tickets:", result.error);
-    return;
+    if (!result.success) {
+      console.error("Failed to save tickets:", result.error);
+      return;
+    }
+
+    if (values.eventType === "free") {
+      router.push(`/create-event/${eventId}/review`);
+      return;
+    }
+
+    router.push(`/create-event/${eventId}/payment`);
   }
-
-  if (values.eventType === "free") {
-    router.push(`/create-event/${eventId}/review`);
-    return;
-  }
-
-  router.push(`/create-event/${eventId}/payment`);
-}
 
   return (
     <div className="min-h-screen bg-white px-4 py-6 sm:px-6">
@@ -226,13 +228,36 @@ export default function TicketingForm({
                         placeholder="0.00"
                         className="h-7 rounded-l-none text-xs"
                       />
-
-                      {errors.tickets?.[index]?.price && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {errors.tickets[index]?.price?.message}
-                        </p>
-                      )}
                     </div>
+
+                    {errors.tickets?.[index]?.price && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors.tickets[index]?.price?.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Ticket Quantity */}
+                  <div className="w-full sm:max-w-[120px]">
+                    <Label className="mb-2 block text-xs font-medium text-slate-800">
+                      Quantity
+                    </Label>
+
+                    <Input
+                      {...register(`tickets.${index}.quantity`)}
+                      type="number"
+                      min="1"
+                      step="1"
+                      disabled={eventType === "free"}
+                      placeholder="100"
+                      className="h-7 text-xs"
+                    />
+
+                    {errors.tickets?.[index]?.quantity && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors.tickets[index]?.quantity?.message}
+                      </p>
+                    )}
                   </div>
 
                   {/* Add Ticket */}
@@ -243,6 +268,7 @@ export default function TicketingForm({
                         append({
                           name: "",
                           price: "",
+                          quantity: "",
                         })
                       }
                       className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-700 hover:bg-slate-100"

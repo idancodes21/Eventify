@@ -1,11 +1,13 @@
 "use server";
+
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
-  ticketingSchema,
+  ticketingSubmitSchema,
   type TicketingFormValues,
 } from "@/lib/ticketingSchema";
 import { auth } from "@/auth";
+
 
 export async function saveEventTickets(
   eventId: string,
@@ -23,7 +25,7 @@ export async function saveEventTickets(
       };
     }
 
-    const parsed = ticketingSchema.safeParse(values);
+    const parsed = ticketingSubmitSchema.safeParse(values);
 
     if (!parsed.success) {
       return {
@@ -77,7 +79,7 @@ export async function saveEventTickets(
               ? new Prisma.Decimal(0)
               : new Prisma.Decimal(ticket.price),
 
-          quantity: 0,
+          quantity: data.eventType === "free" ? 0 : ticket.quantity,
           quantitySold: 0,
         })),
       });
@@ -91,7 +93,8 @@ export async function saveEventTickets(
 
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to save tickets.",
+      error:
+        error instanceof Error ? error.message : "Failed to save tickets.",
     };
   }
 }
