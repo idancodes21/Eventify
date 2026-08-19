@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
+import { toast } from "sonner";
 import { publishEvent, saveEventForLater } from "@/lib/events/review-actions";
 
 import { Stepper } from "@/components/EventStepper";
@@ -94,6 +94,7 @@ export default function ReviewEvent({
       return;
     }
 
+    toast.success("Event saved. You can finish it later from your draft.");
     router.push("/dashboard");
   }
 
@@ -104,12 +105,14 @@ export default function ReviewEvent({
     const result = await publishEvent(eventId);
 
     if (!result.success) {
-      setError(result.error ?? "Failed to publish event.");
-      setIsPublishing(false);
-      return;
-    }
+    const message = result.error ?? "Failed to publish event.";
+    setError(message);
+    toast.error(message);
+    return;
+  }
 
-    router.push(`/events/${eventId}`);
+     toast.success("Event published successfully!");
+     router.push("/");
   }
 
   return (
