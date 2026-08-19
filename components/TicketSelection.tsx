@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarDays,
   Clock,
   MapPin,
@@ -97,16 +98,18 @@ export default function TicketSelection({
       return;
     }
 
-    console.log({
+    const checkoutData = {
       eventId: event.id,
       tickets: selectedTickets.map((ticket) => ({
         ticketId: ticket.id,
         quantity: quantities[ticket.id],
       })),
       total,
-    });
+    };
 
-    // We'll replace this with the checkout route later.
+    sessionStorage.setItem("eventify-checkout", JSON.stringify(checkoutData));
+
+    router.push(`/events/${event.slug}/tickets/attendee`);
   }
 
   const session = event.session;
@@ -133,7 +136,6 @@ export default function TicketSelection({
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-5xl">
-        {/* Back */}
         <button
           type="button"
           onClick={handleBack}
@@ -145,9 +147,7 @@ export default function TicketSelection({
 
         {/* Event header */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h1 className="text-2xl font-bold text-slate-900">
-            {event.title}
-          </h1>
+          <h1 className="text-2xl font-bold text-slate-900">{event.title}</h1>
 
           <div className="mt-4 space-y-2 text-xs text-slate-600">
             <div className="flex items-center gap-2">
@@ -249,9 +249,7 @@ export default function TicketSelection({
             <div>
               <p className="text-sm text-slate-500">Tickets selected</p>
 
-              <p className="mt-1 font-medium text-slate-900">
-                {selectedCount}
-              </p>
+              <p className="mt-1 font-medium text-slate-900">{selectedCount}</p>
             </div>
 
             <div className="text-right">
@@ -267,9 +265,10 @@ export default function TicketSelection({
             type="button"
             onClick={handleContinue}
             disabled={selectedCount === 0}
-            className="mt-5 w-full rounded-md bg-slate-900 py-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 py-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Continue to Checkout
+            Proceed
+            <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </div>
