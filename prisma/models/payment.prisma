@@ -29,7 +29,7 @@ model PaymentTransaction {
   // Relations
   // ======================
 
-  order TicketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([provider])
   @@index([status])

@@ -37,6 +37,7 @@ model User {
   organizedEvents Event[]
 
   ticketOrders TicketOrder[]
+  orders       Order[]
 
   savedEvents SavedEvent[]
 
