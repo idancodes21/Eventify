@@ -60,3 +60,34 @@ model PaymentAccount {
   @@index([userId])
   @@map("payment_accounts")
 }
+
+model Payout {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId  String @db.Uuid
+  eventId String @db.Uuid
+
+  amount   Decimal @db.Decimal(10, 2)
+  currency String  @default("NGN")
+
+  provider           PaymentProvider
+  transferReference  String          @unique
+  providerTransferId String?
+
+  status PayoutStatus @default(PENDING)
+
+  metadata Json?
+
+  paidAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([eventId])
+  @@index([status])
+  @@map("payouts")
+}

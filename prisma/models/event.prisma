@@ -71,6 +71,7 @@ model Event {
   sessions Session[]
 
   tickets Ticket[]
+  payouts Payout[]
 
   type EventType @default(FREE)
 

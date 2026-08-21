@@ -39,3 +39,10 @@ enum EventType {
   FREE
   TICKETED
 }
+
+enum PayoutStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+}
