@@ -49,6 +49,13 @@ export default function Navbar() {
           </Link>
 
           <Link
+            href="/my-events"
+            className="transition-colors hover:text-yellow-400"
+          >
+            My Events
+          </Link>
+
+          <Link
             href="/about"
             className="transition-colors hover:text-yellow-400"
           >
