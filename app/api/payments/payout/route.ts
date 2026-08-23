@@ -9,7 +9,6 @@ interface PayoutRequest {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as PayoutRequest;
-
     const { orderId } = body;
 
     if (!orderId) {
@@ -27,8 +26,6 @@ export async function POST(request: Request) {
         id: orderId,
       },
       include: {
-        user: true,
-
         items: {
           include: {
             ticket: {
@@ -42,7 +39,6 @@ export async function POST(request: Request) {
             },
           },
         },
-
         paymentTransaction: true,
       },
     });
@@ -57,9 +53,6 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * Only completed/confirmed orders can be paid out.
-     */
     if (order.status !== "CONFIRMED") {
       return NextResponse.json(
         {
@@ -70,9 +63,6 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * Make sure the payment itself was successful.
-     */
     if (
       !order.paymentTransaction ||
       order.paymentTransaction.status !== "SUCCESS"
@@ -86,11 +76,19 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * For now, make sure all items belong to the
-     * same event.
-     */
-    const eventIds = new Set(order.items.map((item) => item.ticket.event.id));
+    if (order.items.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Order has no items.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const eventIds = new Set(
+      order.items.map((item) => item.ticket.event.id),
+    );
 
     if (eventIds.size !== 1) {
       return NextResponse.json(
@@ -102,22 +100,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const event = order.items[0]?.ticket.event;
+    const event = order.items[0].ticket.event;
 
-    if (!event) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Event information could not be found.",
-        },
-        { status: 404 },
-      );
-    }
-
-    /*
-     * The event organizer is the person who receives
-     * the payout.
-     */
     const organizerId = event.organizerId;
 
     if (!organizerId) {
@@ -129,10 +113,27 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    const existingPayout = await prisma.payout.findFirst({
+      where: {
+        eventId: event.id,
+        userId: organizerId,
+        transferReference: `PAYOUT-${order.reference}`,
+      },
+    });
 
-    /*
-     * Get the organizer's connected Paystack account.
-     */
+    if (existingPayout) {
+      return NextResponse.json({
+        success: true,
+        message: "Payout already exists.",
+        payout: {
+          id: existingPayout.id,
+          amount: Number(existingPayout.amount),
+          status: existingPayout.status,
+          transferReference: existingPayout.transferReference,
+        },
+      });
+    }
+
     const paymentAccount = await prisma.paymentAccount.findUnique({
       where: {
         userId_provider: {
@@ -150,50 +151,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "The event organizer has not connected a payout account.",
+          error:
+            "The event organizer has not connected a payout account.",
         },
         { status: 400 },
       );
     }
 
-    /*
-     * Prevent accidental duplicate payouts.
-     *
-     * Later we'll make this even stronger by storing
-     * a dedicated payout/transfer record.
-     */
-    const existingTransfer = order.paymentTransaction.paymentMetadata;
-    const existingPayout =
-      existingTransfer &&
-      typeof existingTransfer === "object" &&
-      "payout" in existingTransfer
-        ? (existingTransfer as { payout?: { transfer_code?: string } }).payout
-        : undefined;
-
-    if (existingPayout?.transfer_code) {
-      return NextResponse.json({
-        success: true,
-        message: "Payout has already been initiated.",
-        transferCode: existingPayout.transfer_code,
-      });
-    }
-
-    /*
-     * EVENTIFY'S COMMISSION
-     *
-     * For now 10%.
-     */
     const totalAmount = Number(order.totalAmount);
 
     const commissionRate = 0.1;
-
     const commission = totalAmount * commissionRate;
-
     const organizerAmount = totalAmount - commission;
 
-    /*
-     * Paystack expects the amount in kobo.
-     */
     const amountInKobo = Math.round(organizerAmount * 100);
 
     if (amountInKobo <= 0) {
@@ -206,33 +176,74 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * Initiate Paystack transfer.
-     */
-    const paystackResponse = await fetch("https://api.paystack.co/transfer", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-        "Content-Type": "application/json",
+    const transferReference = `PAYOUT-${order.reference}`;
+
+    const payout = await prisma.payout.create({
+      data: {
+        userId: organizerId,
+        eventId: event.id,
+        amount: organizerAmount,
+        currency: "NGN",
+        provider: "PAYSTACK",
+        transferReference,
+        status: "PENDING",
+        metadata: {
+          orderId: order.id,
+          orderReference: order.reference,
+          commission,
+          commissionRate,
+        },
       },
-      body: JSON.stringify({
-        source: "balance",
-        amount: amountInKobo,
-        recipient: paymentAccount.providerAccountId,
-        reason: `Eventify payout for order ${order.reference}`,
-        reference: `PAYOUT-${order.reference}`,
-      }),
     });
+
+    const paystackResponse = await fetch(
+      "https://api.paystack.co/transfer",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          source: "balance",
+          amount: amountInKobo,
+          recipient: paymentAccount.providerAccountId,
+          reason: `Eventify payout for order ${order.reference}`,
+          reference: transferReference,
+        }),
+      },
+    );
 
     const paystackData = await paystackResponse.json();
 
     if (!paystackResponse.ok || !paystackData.status) {
-      console.error("Paystack payout failed:", paystackData);
+      console.error(
+        "Paystack payout failed:",
+        paystackData,
+      );
+
+      await prisma.payout.update({
+        where: {
+          id: payout.id,
+        },
+        data: {
+          status: "FAILED",
+          metadata: {
+            orderId: order.id,
+            orderReference: order.reference,
+            commission,
+            commissionRate,
+            paystackResponse: paystackData,
+          },
+        },
+      });
 
       return NextResponse.json(
         {
           success: false,
-          error: paystackData.message ?? "Unable to initiate host payout.",
+          error:
+            paystackData.message ??
+            "Unable to initiate organizer payout.",
         },
         { status: 400 },
       );
@@ -240,39 +251,40 @@ export async function POST(request: Request) {
 
     const transfer = paystackData.data;
 
-    /*
-     * Save transfer information in the existing
-     * payment metadata for now.
-     */
-    await prisma.paymentTransaction.update({
+    const updatedPayout = await prisma.payout.update({
       where: {
-        id: order.paymentTransaction.id,
+        id: payout.id,
       },
       data: {
-        paymentMetadata: {
-          ...(typeof existingTransfer === "object" && existingTransfer !== null
-            ? existingTransfer
-            : {}),
-
-          payout: {
-            transfer_code: transfer.transfer_code,
-            transfer_reference: transfer.reference,
-            amount: organizerAmount,
-            commission,
-            status: transfer.status,
-          },
+        providerTransferId: transfer.transfer_code,
+        status:
+          transfer.status === "success"
+            ? "SUCCESS"
+            : "PENDING",
+        paidAt:
+          transfer.status === "success"
+            ? new Date()
+            : null,
+        metadata: {
+          orderId: order.id,
+          orderReference: order.reference,
+          commission,
+          commissionRate,
+          paystackResponse: transfer,
         },
       },
     });
 
     return NextResponse.json({
       success: true,
+      message: "Organizer payout initiated successfully.",
       payout: {
-        transferCode: transfer.transfer_code,
-        reference: transfer.reference,
+        id: updatedPayout.id,
         amount: organizerAmount,
         commission,
-        status: transfer.status,
+        transferCode: transfer.transfer_code,
+        reference: transfer.reference,
+        status: updatedPayout.status,
       },
     });
   } catch (error) {
@@ -281,7 +293,10 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: "Failed to initiate host payout.",
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to initiate host payout.",
       },
       { status: 500 },
     );

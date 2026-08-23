@@ -31,10 +31,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // --------------------------------------------------
-    // Find the order belonging to the logged-in user
-    // --------------------------------------------------
-
     const order = await prisma.order.findFirst({
       where: {
         reference,
@@ -60,10 +56,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // --------------------------------------------------
-    // If already confirmed, don't process it again
-    // --------------------------------------------------
-
     if (order.status === "CONFIRMED") {
       return NextResponse.json({
         success: true,
@@ -85,10 +77,6 @@ export async function POST(request: Request) {
         { status: 404 },
       );
     }
-
-    // --------------------------------------------------
-    // Verify transaction with Paystack
-    // --------------------------------------------------
 
     const paystackResponse = await fetch(
       `https://api.paystack.co/transaction/verify/${encodeURIComponent(
@@ -120,10 +108,6 @@ export async function POST(request: Request) {
 
     const transaction = paystackData.data;
 
-    // --------------------------------------------------
-    // Make sure Paystack returned the reference we expect
-    // --------------------------------------------------
-
     if (transaction.reference !== order.reference) {
       return NextResponse.json(
         {
@@ -133,13 +117,6 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-
-    // --------------------------------------------------
-    // Make sure the amount paid matches our order
-    //
-    // Paystack amount = kobo
-    // Our database amount = naira
-    // --------------------------------------------------
 
     const expectedAmount = order.totalAmount.mul(100).toNumber();
 
@@ -157,10 +134,6 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-
-    // --------------------------------------------------
-    // Only successful Paystack transactions continue
-    // --------------------------------------------------
 
     if (transaction.status !== "success") {
       await prisma.paymentTransaction.update({
@@ -183,12 +156,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // --------------------------------------------------
-    // Complete the order atomically
-    // --------------------------------------------------
-
     const confirmedOrder = await prisma.$transaction(async (tx) => {
-      // Re-check the order inside the transaction.
       const currentOrder = await tx.order.findUnique({
         where: {
           id: order.id,
@@ -207,14 +175,9 @@ export async function POST(request: Request) {
         throw new Error("Order no longer exists.");
       }
 
-      // Another request may have already processed it.
       if (currentOrder.status === "CONFIRMED") {
         return currentOrder;
       }
-
-      // ----------------------------------------------
-      // Check ticket availability again
-      // ----------------------------------------------
 
       for (const item of currentOrder.items) {
         const ticket = await tx.ticket.findUnique({
@@ -234,10 +197,6 @@ export async function POST(request: Request) {
         }
       }
 
-      // ----------------------------------------------
-      // Increase quantitySold
-      // ----------------------------------------------
-
       for (const item of currentOrder.items) {
         await tx.ticket.update({
           where: {
@@ -251,10 +210,6 @@ export async function POST(request: Request) {
         });
       }
 
-      // ----------------------------------------------
-      // Mark payment successful
-      // ----------------------------------------------
-
       await tx.paymentTransaction.update({
         where: {
           id: currentOrder.paymentTransaction!.id,
@@ -265,10 +220,6 @@ export async function POST(request: Request) {
           paymentMetadata: transaction,
         },
       });
-
-      // ----------------------------------------------
-      // Confirm order
-      // ----------------------------------------------
 
       return await tx.order.update({
         where: {
@@ -286,6 +237,31 @@ export async function POST(request: Request) {
         },
       });
     });
+
+    let payoutResult = null;
+
+    try {
+      const payoutResponse = await fetch(
+        `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/payout`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            orderId: confirmedOrder.id,
+          }),
+        },
+      );
+
+      payoutResult = await payoutResponse.json();
+
+      if (!payoutResponse.ok || !payoutResult.success) {
+        console.error("Organizer payout failed:", payoutResult);
+      }
+    } catch (payoutError) {
+      console.error("Organizer payout request failed:", payoutError);
+    }
 
     return NextResponse.json({
       success: true,

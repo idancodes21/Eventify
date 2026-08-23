@@ -18,8 +18,6 @@ export default function PaymentCallbackPage() {
       return;
     }
 
-    const paymentReference = reference;
-
     async function verifyPayment() {
       try {
         const response = await fetch("/api/payments/verify", {
@@ -28,31 +26,57 @@ export default function PaymentCallbackPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            reference: paymentReference,
+            reference,
           }),
         });
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-          throw new Error(data.error ?? "Payment verification failed.");
+          throw new Error(
+            data.error ?? "Payment verification failed.",
+          );
         }
 
-        setStatus("Payment successful!");
+        const items = data.order?.items ?? [];
 
-        // Give the user a moment to see the success state.
-        setTimeout(() => {
-          router.push(
-            `/events/payment/success?reference=${encodeURIComponent(
-              paymentReference,
-            )}`,
+        if (items.length === 1) {
+          const item = items[0];
+
+          setStatus(
+            `You bought "${item.ticketName}" 🎉`,
           );
-        }, 800);
+        } else if (items.length > 1) {
+          const ticketNames = items
+            .map(
+              (item: {
+                ticketName: string;
+                quantity: number;
+              }) =>
+                `${item.ticketName} × ${item.quantity}`,
+            )
+            .join(", ");
+
+          setStatus(
+            `You bought ${ticketNames} 🎉`,
+          );
+        } else {
+          setStatus("Payment successful! 🎉");
+        }
+
+        setTimeout(() => {
+          router.push("/");
+        }, 3000);
       } catch (error) {
-        console.error("Payment verification error:", error);
+        console.error(
+          "Payment verification error:",
+          error,
+        );
 
         setError(
-          error instanceof Error ? error.message : "Unable to verify payment.",
+          error instanceof Error
+            ? error.message
+            : "Unable to verify payment.",
         );
       }
     }
@@ -68,7 +92,9 @@ export default function PaymentCallbackPage() {
             Payment Verification Failed
           </h1>
 
-          <p className="mt-3 text-sm text-slate-500">{error}</p>
+          <p className="mt-3 text-sm text-slate-500">
+            {error}
+          </p>
 
           <button
             type="button"
@@ -89,13 +115,13 @@ export default function PaymentCallbackPage() {
           ✓
         </div>
 
-        <h1 className="mt-5 text-xl font-bold text-slate-900">{status}</h1>
+        <h1 className="mt-5 text-xl font-bold text-slate-900">
+          {status}
+        </h1>
 
-        {!error && (
-          <p className="mt-2 text-sm text-slate-500">
-            Please wait while we confirm your order.
-          </p>
-        )}
+        <p className="mt-2 text-sm text-slate-500">
+          Taking you back to Eventify...
+        </p>
       </div>
     </main>
   );
