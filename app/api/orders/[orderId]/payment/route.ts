@@ -9,10 +9,7 @@ interface PaymentRouteProps {
   }>;
 }
 
-export async function POST(
-  request: Request,
-  { params }: PaymentRouteProps,
-) {
+export async function POST(request: Request, { params }: PaymentRouteProps) {
   try {
     const session = await auth();
 
@@ -38,7 +35,6 @@ export async function POST(
       );
     }
 
-    // Find the order belonging to the current user
     const order = await prisma.order.findFirst({
       where: {
         id: orderId,
@@ -46,6 +42,20 @@ export async function POST(
       },
       include: {
         paymentTransaction: true,
+        items: {
+          include: {
+            ticket: {
+              include: {
+                event: {
+                  select: {
+                    id: true,
+                    organizerId: true,
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -59,7 +69,41 @@ export async function POST(
       );
     }
 
-    // Don't allow payment for an already completed order
+    const event = order.items[0]?.ticket.event;
+
+    if (!event) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Event information could not be found.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const paymentAccount = await prisma.paymentAccount.findUnique({
+      where: {
+        userId_provider: {
+          userId: event.organizerId,
+          provider: "PAYSTACK",
+        },
+      },
+    });
+
+    if (
+      !paymentAccount ||
+      paymentAccount.status !== "CONNECTED" ||
+      !paymentAccount.providerAccountId
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "The event organizer has not connected a Paystack account.",
+        },
+        { status: 400 },
+      );
+    }
+
     if (order.status === "CONFIRMED") {
       return NextResponse.json(
         {
@@ -70,11 +114,6 @@ export async function POST(
       );
     }
 
-    /*
-     * If Paystack initialization has already happened,
-     * reuse the existing payment instead of creating
-     * another transaction.
-     */
     if (order.paymentTransaction) {
       const metadata = order.paymentTransaction.paymentMetadata;
 
@@ -86,27 +125,15 @@ export async function POST(
         return NextResponse.json({
           success: true,
           authorizationUrl: metadata.authorization_url,
-          reference:
-            order.paymentTransaction.transactionReference,
+          reference: order.paymentTransaction.transactionReference,
         });
       }
     }
 
-    /*
-     * Paystack expects the amount in the smallest
-     * currency unit.
-     *
-     * ₦5,000 -> 500,000 kobo
-     */
-    const amountInKobo = order.totalAmount
-      .mul(100)
-      .toFixed(0);
+    const amountInKobo = order.totalAmount.mul(100).toFixed(0);
 
     const reference = order.reference;
 
-    /*
-     * Get the customer's email from the authenticated user.
-     */
     const user = await prisma.user.findUnique({
       where: {
         id: session.user.id,
@@ -129,9 +156,6 @@ export async function POST(
       );
     }
 
-    /*
-     * Initialize transaction with Paystack.
-     */
     const paystackResponse = await fetch(
       "https://api.paystack.co/transaction/initialize",
       {
@@ -148,9 +172,15 @@ export async function POST(
 
           callback_url: `${process.env.NEXT_PUBLIC_APP_URL}/events/payment/callback`,
 
+          subaccount: paymentAccount.providerAccountId,
+
+          bearer: "account",
+
           metadata: {
             orderId: order.id,
             userId: user.id,
+            eventId: event.id,
+
             custom_fields: [
               {
                 display_name: "Customer",
@@ -176,9 +206,7 @@ export async function POST(
       return NextResponse.json(
         {
           success: false,
-          error:
-            paystackData.message ??
-            "Unable to initialize payment.",
+          error: paystackData.message ?? "Unable to initialize payment.",
         },
         { status: 400 },
       );
@@ -190,32 +218,27 @@ export async function POST(
       reference: paystackReference,
     } = paystackData.data;
 
-    /*
-     * Store the payment transaction in our database.
-     */
-    const paymentTransaction =
-      await prisma.paymentTransaction.create({
-        data: {
-          orderId: order.id,
-          provider: "PAYSTACK",
-          transactionReference: paystackReference,
-          amount: order.totalAmount,
-          currency: "NGN",
-          status: "PENDING",
+    const paymentTransaction = await prisma.paymentTransaction.create({
+      data: {
+        orderId: order.id,
+        provider: "PAYSTACK",
+        transactionReference: paystackReference,
+        amount: order.totalAmount,
+        currency: "NGN",
+        status: "PENDING",
 
-          paymentMetadata: {
-            authorization_url,
-            access_code,
-          },
+        paymentMetadata: {
+          authorization_url,
+          access_code,
         },
-      });
+      },
+    });
 
     return NextResponse.json({
       success: true,
       authorizationUrl: authorization_url,
       accessCode: access_code,
-      reference:
-        paymentTransaction.transactionReference,
+      reference: paymentTransaction.transactionReference,
     });
   } catch (error) {
     console.error("Payment initialization error:", error);

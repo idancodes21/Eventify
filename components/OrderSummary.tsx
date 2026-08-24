@@ -132,9 +132,6 @@ export default function OrderSummary({ event }: OrderSummaryProps) {
   setError("");
 
   try {
-    // --------------------------------
-    // 1. Create the order
-    // --------------------------------
 
     const orderResponse = await fetch("/api/orders", {
       method: "POST",
@@ -159,10 +156,6 @@ export default function OrderSummary({ event }: OrderSummaryProps) {
 
     console.log("Order created:", order);
 
-    // --------------------------------
-    // 2. Initialize Paystack
-    // --------------------------------
-
     const paymentResponse = await fetch(
       `/api/orders/${order.id}/payment`,
       {
@@ -183,10 +176,6 @@ export default function OrderSummary({ event }: OrderSummaryProps) {
       "Payment initialized:",
       paymentData,
     );
-
-    // --------------------------------
-    // 3. Redirect to Paystack
-    // --------------------------------
 
     window.location.href =
       paymentData.authorizationUrl;

@@ -60,10 +60,7 @@ export async function createPaystackSubaccount(
       business_name: values.businessName,
       settlement_bank: values.bankCode,
       account_number: values.accountNumber,
-
-      // Eventify's platform share.
-      // Keep this at 0 until we decide our commission.
-      percentage_charge: 0,
+      percentage_charge: 10,
 
       primary_contact_email: values.email,
       primary_contact_name: values.contactName,
