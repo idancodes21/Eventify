@@ -121,25 +121,6 @@ export async function POST(request: Request) {
       });
     }
 
-    const expectedAmount = Number(paymentTransaction.amount);
-    const paidAmount = Number(payment.amount) / 100;
-
-    if (expectedAmount !== paidAmount) {
-      console.error("Payment amount mismatch:", {
-        reference,
-        expectedAmount,
-        paidAmount,
-      });
-
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Payment amount mismatch.",
-        },
-        { status: 400 },
-      );
-    }
-
     await prisma.$transaction(async (tx) => {
       await tx.paymentTransaction.update({
         where: {
