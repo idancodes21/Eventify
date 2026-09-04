@@ -117,7 +117,6 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-
     const expectedAmount = order.totalAmount.mul(100).toNumber();
 
     if (transaction.amount !== expectedAmount) {
@@ -156,7 +155,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const confirmedOrder = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const currentOrder = await tx.order.findUnique({
         where: {
           id: order.id,
@@ -176,7 +175,10 @@ export async function POST(request: Request) {
       }
 
       if (currentOrder.status === "CONFIRMED") {
-        return currentOrder;
+        return {
+          order: currentOrder,
+          ticketOrderIds: [],
+        };
       }
 
       for (const item of currentOrder.items) {
@@ -187,13 +189,18 @@ export async function POST(request: Request) {
         });
 
         if (!ticket) {
-          throw new Error(`Ticket ${item.ticketId} no longer exists.`);
+          throw new Error(
+            `Ticket ${item.ticketId} no longer exists.`,
+          );
         }
 
-        const available = ticket.quantity - ticket.quantitySold;
+        const available =
+          ticket.quantity - ticket.quantitySold;
 
         if (item.quantity > available) {
-          throw new Error(`Not enough ${ticket.name} tickets remaining.`);
+          throw new Error(
+            `Not enough ${ticket.name} tickets remaining.`,
+          );
         }
       }
 
@@ -210,18 +217,45 @@ export async function POST(request: Request) {
         });
       }
 
+      const ticketOrderIds: string[] = [];
+
+      for (const item of currentOrder.items) {
+        const ticketOrder = await tx.ticketOrder.create({
+          data: {
+            userId: currentOrder.userId,
+            ticketId: item.ticketId,
+            quantity: item.quantity,
+            totalAmount: item.subtotal,
+            status: "CONFIRMED",
+          },
+        });
+
+        ticketOrderIds.push(ticketOrder.id);
+
+        for (let i = 0; i < item.quantity; i++) {
+          await tx.purchasedTicket.create({
+            data: {
+              ticketOrderId: ticketOrder.id,
+              ticketCode: `EVT-${crypto.randomUUID()}`,
+            },
+          });
+        }
+      }
+
       await tx.paymentTransaction.update({
         where: {
           id: currentOrder.paymentTransaction!.id,
         },
         data: {
           status: "SUCCESS",
-          paidAt: new Date(),
+          paidAt: transaction.paid_at
+            ? new Date(transaction.paid_at)
+            : new Date(),
           paymentMetadata: transaction,
         },
       });
 
-      return await tx.order.update({
+      const confirmedOrder = await tx.order.update({
         where: {
           id: currentOrder.id,
         },
@@ -236,7 +270,35 @@ export async function POST(request: Request) {
           },
         },
       });
+
+      return {
+        order: confirmedOrder,
+        ticketOrderIds,
+      };
     });
+
+    const confirmedOrder = result.order;
+
+    const purchasedTickets =
+      result.ticketOrderIds.length > 0
+        ? await prisma.purchasedTicket.findMany({
+            where: {
+              ticketOrderId: {
+                in: result.ticketOrderIds,
+              },
+            },
+            include: {
+              ticketOrder: {
+                include: {
+                  ticket: true,
+                },
+              },
+            },
+            orderBy: {
+              createdAt: "asc",
+            },
+          })
+        : [];
 
     let payoutResult = null;
 
@@ -257,20 +319,31 @@ export async function POST(request: Request) {
       payoutResult = await payoutResponse.json();
 
       if (!payoutResponse.ok || !payoutResult.success) {
-        console.error("Organizer payout failed:", payoutResult);
+        console.error(
+          "Organizer payout failed:",
+          payoutResult,
+        );
       }
     } catch (payoutError) {
-      console.error("Organizer payout request failed:", payoutError);
+      console.error(
+        "Organizer payout request failed:",
+        payoutError,
+      );
     }
 
     return NextResponse.json({
       success: true,
+
       message: "Payment verified successfully.",
+
       order: {
         id: confirmedOrder.id,
         reference: confirmedOrder.reference,
         status: confirmedOrder.status,
-        totalAmount: Number(confirmedOrder.totalAmount),
+        totalAmount: Number(
+          confirmedOrder.totalAmount,
+        ),
+
         items: confirmedOrder.items.map((item) => ({
           id: item.id,
           ticketId: item.ticketId,
@@ -280,15 +353,33 @@ export async function POST(request: Request) {
           subtotal: Number(item.subtotal),
         })),
       },
+
+      purchasedTickets: purchasedTickets.map(
+        (ticket) => ({
+          id: ticket.id,
+          ticketCode: ticket.ticketCode,
+          qrCode: ticket.qrCode,
+          checkedIn: ticket.checkedIn,
+          checkedInAt: ticket.checkedInAt,
+          ticketOrderId: ticket.ticketOrderId,
+          ticketName:
+            ticket.ticketOrder.ticket.name,
+        }),
+      ),
     });
   } catch (error) {
-    console.error("Payment verification error:", error);
+    console.error(
+      "Payment verification error:",
+      error,
+    );
 
     return NextResponse.json(
       {
         success: false,
         error:
-          error instanceof Error ? error.message : "Failed to verify payment.",
+          error instanceof Error
+            ? error.message
+            : "Failed to verify payment.",
       },
       { status: 500 },
     );
