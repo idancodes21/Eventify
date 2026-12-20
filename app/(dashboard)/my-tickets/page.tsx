@@ -70,7 +70,6 @@ export default async function MyTicketsPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-6 py-10">
       <div className="mx-auto max-w-6xl">
-        {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">
             My Tickets
@@ -81,7 +80,6 @@ export default async function MyTicketsPage() {
           </p>
         </div>
 
-        {/* Empty state */}
         {tickets.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
             <h2 className="text-lg font-semibold text-slate-900">

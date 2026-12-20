@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { prisma } from "@/lib/prisma";
+import { fulfillOrder } from "@/lib/payments/fulfill-order";
 
 export async function POST(request: Request) {
   try {
@@ -86,82 +86,37 @@ export async function POST(request: Request) {
       );
     }
 
-    const paymentTransaction = await prisma.paymentTransaction.findUnique({
-      where: {
-        transactionReference: reference,
-      },
-      include: {
-        order: {
-          include: {
-            items: true,
-          },
-        },
-      },
+    const result = await fulfillOrder({
+      reference,
+      paidAt: payment.paid_at,
+      metadata: payment,
+      amountInKobo: payment.amount,
     });
 
-    if (!paymentTransaction) {
+    if (result.status === "not_found") {
       console.error("Payment transaction not found:", reference);
 
       return NextResponse.json(
-        {
-          success: false,
-          error: "Payment transaction not found.",
-        },
+        { success: false, error: "Payment transaction not found." },
         { status: 404 },
       );
     }
 
-    if (
-      paymentTransaction.status === "SUCCESS" &&
-      paymentTransaction.order.status === "CONFIRMED"
-    ) {
+    if (result.status === "amount_mismatch") {
+      console.error("Payment amount mismatch:", { reference, ...result });
+
+      return NextResponse.json(
+        { success: false, error: "Payment amount does not match the order." },
+        { status: 400 },
+      );
+    }
+
+    if (result.status === "already_processed") {
       return NextResponse.json({
         success: true,
         message: "Payment already processed.",
       });
     }
-
-    await prisma.$transaction(async (tx) => {
-      await tx.paymentTransaction.update({
-        where: {
-          id: paymentTransaction.id,
-        },
-        data: {
-          status: "SUCCESS",
-          paidAt: payment.paid_at ? new Date(payment.paid_at) : new Date(),
-
-          paymentMetadata: {
-            ...(paymentTransaction.paymentMetadata &&
-            typeof paymentTransaction.paymentMetadata === "object"
-              ? paymentTransaction.paymentMetadata
-              : {}),
-            webhook: payment,
-          },
-        },
-      });
-
-      await tx.order.update({
-        where: {
-          id: paymentTransaction.order.id,
-        },
-        data: {
-          status: "CONFIRMED",
-        },
-      });
-
-      for (const item of paymentTransaction.order.items) {
-        await tx.ticket.update({
-          where: {
-            id: item.ticketId,
-          },
-          data: {
-            quantitySold: {
-              increment: item.quantity,
-            },
-          },
-        });
-      }
-    });
 
     console.log(`Payment confirmed successfully: ${reference}`);
 

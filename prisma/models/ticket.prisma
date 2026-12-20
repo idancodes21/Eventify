@@ -49,6 +49,9 @@ model TicketOrder {
 
   ticketId String @db.Uuid
 
+  // The checkout Order that produced this ticket order (null for older rows).
+  orderId String? @db.Uuid
+
   quantity Int
 
   totalAmount Decimal @db.Decimal(10, 2)
@@ -65,12 +68,15 @@ model TicketOrder {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
   ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   purchasedTickets PurchasedTicket[]
 
   @@index([userId])
   @@index([ticketId])
+  @@index([orderId])
   @@index([status])
   @@map("ticket_orders")
 }
@@ -120,6 +126,8 @@ model Order {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   items OrderItem[]
+
+  ticketOrders TicketOrder[]
 
   paymentTransaction PaymentTransaction?
 

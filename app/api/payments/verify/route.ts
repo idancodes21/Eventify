@@ -2,6 +2,25 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { fulfillOrder } from "@/lib/payments/fulfill-order";
+
+async function findOrderTickets(orderId: string) {
+  const tickets = await prisma.purchasedTicket.findMany({
+    where: { ticketOrder: { orderId } },
+    include: { ticketOrder: { include: { ticket: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+
+  return tickets.map((ticket) => ({
+    id: ticket.id,
+    ticketCode: ticket.ticketCode,
+    qrCode: ticket.qrCode,
+    checkedIn: ticket.checkedIn,
+    checkedInAt: ticket.checkedInAt,
+    ticketOrderId: ticket.ticketOrderId,
+    ticketName: ticket.ticketOrder.ticket.name,
+  }));
+}
 
 export async function POST(request: Request) {
   try {
@@ -65,6 +84,7 @@ export async function POST(request: Request) {
           reference: order.reference,
           status: order.status,
         },
+        purchasedTickets: await findOrderTickets(order.id),
       });
     }
 
@@ -155,180 +175,58 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const currentOrder = await tx.order.findUnique({
-        where: {
-          id: order.id,
-        },
-        include: {
-          items: {
-            include: {
-              ticket: true,
-            },
-          },
-          paymentTransaction: true,
-        },
-      });
-
-      if (!currentOrder) {
-        throw new Error("Order no longer exists.");
-      }
-
-      if (currentOrder.status === "CONFIRMED") {
-        return {
-          order: currentOrder,
-          ticketOrderIds: [],
-        };
-      }
-
-      for (const item of currentOrder.items) {
-        const ticket = await tx.ticket.findUnique({
-          where: {
-            id: item.ticketId,
-          },
-        });
-
-        if (!ticket) {
-          throw new Error(
-            `Ticket ${item.ticketId} no longer exists.`,
-          );
-        }
-
-        const available =
-          ticket.quantity - ticket.quantitySold;
-
-        if (item.quantity > available) {
-          throw new Error(
-            `Not enough ${ticket.name} tickets remaining.`,
-          );
-        }
-      }
-
-      for (const item of currentOrder.items) {
-        await tx.ticket.update({
-          where: {
-            id: item.ticketId,
-          },
-          data: {
-            quantitySold: {
-              increment: item.quantity,
-            },
-          },
-        });
-      }
-
-      const ticketOrderIds: string[] = [];
-
-      for (const item of currentOrder.items) {
-        const ticketOrder = await tx.ticketOrder.create({
-          data: {
-            userId: currentOrder.userId,
-            ticketId: item.ticketId,
-            quantity: item.quantity,
-            totalAmount: item.subtotal,
-            status: "CONFIRMED",
-          },
-        });
-
-        ticketOrderIds.push(ticketOrder.id);
-
-        for (let i = 0; i < item.quantity; i++) {
-          await tx.purchasedTicket.create({
-            data: {
-              ticketOrderId: ticketOrder.id,
-              ticketCode: `EVT-${crypto.randomUUID()}`,
-            },
-          });
-        }
-      }
-
-      await tx.paymentTransaction.update({
-        where: {
-          id: currentOrder.paymentTransaction!.id,
-        },
-        data: {
-          status: "SUCCESS",
-          paidAt: transaction.paid_at
-            ? new Date(transaction.paid_at)
-            : new Date(),
-          paymentMetadata: transaction,
-        },
-      });
-
-      const confirmedOrder = await tx.order.update({
-        where: {
-          id: currentOrder.id,
-        },
-        data: {
-          status: "CONFIRMED",
-        },
-        include: {
-          items: {
-            include: {
-              ticket: true,
-            },
-          },
-        },
-      });
-
-      return {
-        order: confirmedOrder,
-        ticketOrderIds,
-      };
+    const result = await fulfillOrder({
+      reference: order.reference,
+      paidAt: transaction.paid_at,
+      metadata: transaction,
     });
 
-    const confirmedOrder = result.order;
-
-    const purchasedTickets =
-      result.ticketOrderIds.length > 0
-        ? await prisma.purchasedTicket.findMany({
-            where: {
-              ticketOrderId: {
-                in: result.ticketOrderIds,
-              },
-            },
-            include: {
-              ticketOrder: {
-                include: {
-                  ticket: true,
-                },
-              },
-            },
-            orderBy: {
-              createdAt: "asc",
-            },
-          })
-        : [];
-
-    let payoutResult = null;
-
-    try {
-      const payoutResponse = await fetch(
-        `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/payout`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            orderId: confirmedOrder.id,
-          }),
-        },
+    if (result.status === "not_found") {
+      return NextResponse.json(
+        { success: false, error: "Payment transaction not found." },
+        { status: 404 },
       );
+    }
 
-      payoutResult = await payoutResponse.json();
+    const confirmedOrder = await prisma.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { items: { include: { ticket: true } } },
+    });
 
-      if (!payoutResponse.ok || !payoutResult.success) {
+    const purchasedTickets = await findOrderTickets(confirmedOrder.id);
+
+    // Only the call that actually fulfilled the order triggers the payout.
+    if (result.status === "fulfilled") {
+      let payoutResult = null;
+
+      try {
+        const payoutResponse = await fetch(
+          `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/payout`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              orderId: confirmedOrder.id,
+            }),
+          },
+        );
+
+        payoutResult = await payoutResponse.json();
+
+        if (!payoutResponse.ok || !payoutResult.success) {
+          console.error(
+            "Organizer payout failed:",
+            payoutResult,
+          );
+        }
+      } catch (payoutError) {
         console.error(
-          "Organizer payout failed:",
-          payoutResult,
+          "Organizer payout request failed:",
+          payoutError,
         );
       }
-    } catch (payoutError) {
-      console.error(
-        "Organizer payout request failed:",
-        payoutError,
-      );
     }
 
     return NextResponse.json({
@@ -354,18 +252,7 @@ export async function POST(request: Request) {
         })),
       },
 
-      purchasedTickets: purchasedTickets.map(
-        (ticket) => ({
-          id: ticket.id,
-          ticketCode: ticket.ticketCode,
-          qrCode: ticket.qrCode,
-          checkedIn: ticket.checkedIn,
-          checkedInAt: ticket.checkedInAt,
-          ticketOrderId: ticket.ticketOrderId,
-          ticketName:
-            ticket.ticketOrder.ticket.name,
-        }),
-      ),
+      purchasedTickets,
     });
   } catch (error) {
     console.error(
