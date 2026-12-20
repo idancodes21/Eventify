@@ -1,5 +1,3 @@
-// lib/formatDate.ts
-
 /**
  * Returns the abbreviated, uppercase month from an ISO date string.
  * e.g. "2026-09-16T00:00:00.000Z" -> "SEP"
@@ -36,6 +34,19 @@ export function formatTime(isoDate: string): string {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
+    timeZone: "UTC",
+  }).format(date);
+}
+
+/**
+ * Returns a short month and day from an ISO date string.
+ * e.g. "2026-12-16T10:30:00.000Z" -> "Dec 16"
+ */
+export function formatShortDate(isoDate: string): string {
+  const date = new Date(isoDate);
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
     timeZone: "UTC",
   }).format(date);
 }

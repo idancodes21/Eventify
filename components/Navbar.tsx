@@ -83,7 +83,7 @@ export default function Navbar() {
             <>
               {/* Tickets */}
               <Link
-                href="/tickets"
+                href="/my-tickets"
                 className="flex flex-col items-center gap-0.5 transition-colors hover:text-yellow-400"
               >
                 <Ticket className="h-6 w-6" strokeWidth={1.8} />

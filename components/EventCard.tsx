@@ -1,6 +1,11 @@
 import Image from "next/image";
 import { Star } from "lucide-react";
-import { formatDay, formatMonth, formatTime } from "@/lib/formatDate";
+import {
+  formatDay,
+  formatMonth,
+  formatShortDate,
+  formatTime,
+} from "@/lib/formatDate";
 import { EventStatus } from "@/lib/generated/prisma/enums";
 import Link from "next/link";
 
@@ -31,7 +36,7 @@ interface EventCardData {
 interface EventCardProps {
   event: EventCardData;
   onSave?: (eventId: string) => void;
-  variant?: "default" | "compact";
+  variant?: "default" | "compact" | "horizontal";
   className?: string;
 }
 
@@ -51,6 +56,70 @@ export function EventCard({
     startingPrice,
     interestedCount,
   } = event;
+
+  if (variant === "horizontal") {
+    return (
+      <Link
+        href={`/events/${event.slug}`}
+        className={`flex gap-4 rounded-lg p-2 transition hover:bg-slate-50 ${className}`}
+      >
+        <div className="relative h-28 w-32 shrink-0 overflow-hidden rounded-md sm:h-32 sm:w-40">
+          <Image src={bannerUrl} alt={title} fill className="object-cover" />
+
+          {onSave && (
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onSave(id);
+              }}
+              className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90"
+              aria-label="Save event"
+            >
+              <Star size={14} />
+            </button>
+          )}
+
+          <span className="absolute bottom-0 left-0 bg-yellow-400 px-2 py-0.5 text-[10px] font-medium">
+            {category.name}
+          </span>
+        </div>
+
+        <div className="min-w-0 flex-1 py-1">
+          <h3 className="line-clamp-2 text-sm font-semibold text-slate-900">
+            {title}
+          </h3>
+
+          <p className="mt-1 text-xs text-slate-500">
+            {nextSession && `${formatShortDate(nextSession.startDate)} | `}
+            {venue.city}
+          </p>
+
+          {nextSession && (
+            <p className="text-xs text-slate-500">
+              {formatTime(nextSession.startDate)} -{" "}
+              {formatTime(nextSession.endDate)}
+            </p>
+          )}
+
+          <div className="mt-1 flex items-center gap-3 text-xs">
+            {startingPrice !== null && (
+              <span className="font-semibold text-green-700">
+                {startingPrice === 0
+                  ? "FREE"
+                  : `NGN ${startingPrice.toLocaleString()}`}
+              </span>
+            )}
+            {interestedCount > 0 && (
+              <span className="flex items-center gap-1 text-slate-500">
+                <Star size={12} /> {interestedCount}
+              </span>
+            )}
+          </div>
+        </div>
+      </Link>
+    );
+  }
 
   return (
     <Link
