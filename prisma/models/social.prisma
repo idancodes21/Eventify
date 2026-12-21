@@ -45,3 +45,26 @@ model UserFollow {
   @@index([followingId])
   @@map("user_follows")
 }
+
+// ======================================================
+// CONTACT MESSAGE
+// ======================================================
+
+model ContactMessage {
+  id String @id @default(uuid()) @db.Uuid
+
+  name String
+
+  email String
+
+  subject String
+
+  message String
+
+  isRead Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([isRead, createdAt])
+  @@map("contact_messages")
+}
