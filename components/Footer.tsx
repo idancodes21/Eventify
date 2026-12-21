@@ -7,7 +7,7 @@ const Footer = () => {
       <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8 py-8 border-b border-gray-700">
         <div className="flex flex-col gap-1">
           <p className="font-bold text-gray-100 mb-1">Company Info</p>
-          <Link href="">About Us</Link>
+          <Link href="/about">About Us</Link>
           <Link href="">Contact Us</Link>
           <Link href="">Careers</Link>
           <Link href="">FAQs</Link>
