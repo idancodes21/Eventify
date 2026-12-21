@@ -8,7 +8,6 @@ import {
   Mail,
   MapPin,
   Share2,
-  Star,
   Ticket,
   UserCheck,
   UserPlus,
@@ -17,6 +16,7 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 
+import InterestButton from "./interest/InterestButton";
 import { Button } from "@/components/ui/button";
 import { formatDay, formatMonth, formatTime } from "@/lib/formatDate";
 import { useState } from "react";
@@ -81,9 +81,13 @@ interface EventDetailsData {
 
 interface EventDetailsProps {
   event: EventDetailsData;
+  isInterested?: boolean;
 }
 
-export default function EventDetails({ event }: EventDetailsProps) {
+export default function EventDetails({
+  event,
+  isInterested = false,
+}: EventDetailsProps) {
   const router = useRouter();
 
   const session = event.session;
@@ -180,13 +184,10 @@ export default function EventDetails({ event }: EventDetailsProps) {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 hover:bg-slate-50"
-                aria-label="Save event"
-              >
-                <Star className="h-4 w-4" />
-              </button>
+              <InterestButton
+                eventId={event.id}
+                initialInterested={isInterested}
+              />
 
               <button
                 type="button"

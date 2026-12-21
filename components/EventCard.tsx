@@ -8,6 +8,7 @@ import {
 } from "@/lib/formatDate";
 import { EventStatus } from "@/lib/generated/prisma/enums";
 import Link from "next/link";
+import InterestButton from "./interest/InterestButton";
 
 interface EventCardData {
   id: string;
@@ -36,6 +37,8 @@ interface EventCardData {
 interface EventCardProps {
   event: EventCardData;
   onSave?: (eventId: string) => void;
+  /** Pass this for real (database) events to show the working interest star. */
+  interest?: { initial: boolean };
   variant?: "default" | "compact" | "horizontal";
   className?: string;
 }
@@ -43,6 +46,7 @@ interface EventCardProps {
 export function EventCard({
   event,
   onSave,
+  interest,
   variant = "default",
   className = "",
 }: EventCardProps) {
@@ -65,6 +69,14 @@ export function EventCard({
       >
         <div className="relative h-28 w-32 shrink-0 overflow-hidden rounded-md sm:h-32 sm:w-40">
           <Image src={bannerUrl} alt={title} fill className="object-cover" />
+
+          {interest && (
+            <InterestButton
+              eventId={id}
+              initialInterested={interest.initial}
+              className="absolute top-1.5 right-1.5 h-7 w-7"
+            />
+          )}
 
           {onSave && (
             <button
@@ -134,6 +146,14 @@ export function EventCard({
           <Image src={bannerUrl} alt={title} fill className="object-cover" />
 
           {/* Save button */}
+          {interest && (
+            <InterestButton
+              eventId={id}
+              initialInterested={interest.initial}
+              className="absolute top-2 right-2 h-8 w-8"
+            />
+          )}
+
           {onSave && (
             <button
               onClick={(e) => {

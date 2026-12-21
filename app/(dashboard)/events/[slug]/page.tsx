@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import EventDetails from "@/components/EventDetails";
 
@@ -128,5 +129,18 @@ export default async function EventPage({
     tags: event.tags.map((eventTag) => eventTag.tag.name),
   };
 
-  return <EventDetails event={serializedEvent} />;
+  const session = await auth();
+
+  const savedEvent = session?.user?.id
+    ? await prisma.savedEvent.findUnique({
+        where: {
+          userId_eventId: { userId: session.user.id, eventId: event.id },
+        },
+        select: { eventId: true },
+      })
+    : null;
+
+  return (
+    <EventDetails event={serializedEvent} isInterested={savedEvent !== null} />
+  );
 }
