@@ -80,8 +80,6 @@ export default function BannerForm({
         return;
       }
 
-      console.log("Uploaded banner:", result.url);
-
       router.push(`/create-event/${eventId}/ticketing`);
     } catch (error) {
       console.error("Banner upload failed:", error);

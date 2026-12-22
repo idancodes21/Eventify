@@ -17,10 +17,6 @@ import Link from "next/link";
 const page = async () => {
   const latestEvents = await getLatestEvents();
 
-  function handleSave(eventId: string) {
-    console.log("Saved event:", eventId);
-    // later: call an API route that writes a SavedEvent row
-  }
   return (
     <main>
       <header className="relative w-full min-h-[420] flex flex-col items-center justify-center px-4 py-16 text-center">

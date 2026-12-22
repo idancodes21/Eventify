@@ -118,8 +118,6 @@ export async function POST(request: Request) {
       });
     }
 
-    console.log(`Payment confirmed successfully: ${reference}`);
-
     return NextResponse.json({
       success: true,
       message: "Payment processed successfully.",

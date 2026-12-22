@@ -154,8 +154,6 @@ export default function OrderSummary({ event }: OrderSummaryProps) {
 
     const order = orderData.order;
 
-    console.log("Order created:", order);
-
     const paymentResponse = await fetch(
       `/api/orders/${order.id}/payment`,
       {
@@ -171,11 +169,6 @@ export default function OrderSummary({ event }: OrderSummaryProps) {
           "Failed to initialize payment.",
       );
     }
-
-    console.log(
-      "Payment initialized:",
-      paymentData,
-    );
 
     window.location.href =
       paymentData.authorizationUrl;
