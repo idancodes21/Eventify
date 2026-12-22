@@ -131,7 +131,7 @@ export default function BannerForm({
 
         {/* Banner Content */}
         <div className="mx-auto max-w-6xl">
-          <div className="max-w-[800px]">
+          <div className="max-w-[800]">
             <h2 className="mb-3 text-base font-medium text-slate-900">
               Upload Image
             </h2>
@@ -144,7 +144,7 @@ export default function BannerForm({
                 accept=".jpg,.jpeg,.gif,.png"
                 onChange={handleFileChange}
                 disabled={isUploading}
-                className="block w-full max-w-[275px] cursor-pointer text-xs text-slate-600
+                className="block w-full max-w-[275] cursor-pointer text-xs text-slate-600
                   file:mr-2
                   file:rounded-sm
                   file:border

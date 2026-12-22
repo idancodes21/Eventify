@@ -152,7 +152,7 @@ export default function EventDetails({
         </button>
 
         {/* Main content */}
-        <div className="mx-auto max-w-[900px]">
+        <div className="mx-auto max-w-[900]">
           {/* Banner */}
           <div className="relative overflow-hidden rounded-xl bg-slate-200">
             {event.bannerUrl ? (
